@@ -164,7 +164,7 @@ function senzaResidenza(){D.gruppi.forEach(function(g){if(g.stato==='fare')g.osp
   pulito[g.id+o.id]=1;o.dubbi=o.dubbi.filter(function(c){return c!=='provenienza'});salva(g,{ospite:{id:o.id,dubbi:o.dubbi.slice()}})})})}
 /* 24 ore dopo il check-out (alle 10) un gruppo non registrato passa da solo tra i Tolti, da dove si recupera per 7 giorni */
 var tenuto={};
-function scaduti(){D.gruppi.forEach(function(g){if(g.stato!=='fare'||tenuto[g.id]||occupato[g.id]||det&&det[0]===g.id||Date.now()<new Date(piu(g.arrivo,g.notti+1)+'T10:00:00').getTime())return;
+function scaduti(){D.gruppi.forEach(function(g){if(g.stato!=='fare'||g.tenuto||tenuto[g.id]||occupato[g.id]||det&&det[0]===g.id||Date.now()<new Date(piu(g.arrivo,g.notti+1)+'T10:00:00').getTime())return;
   tenuto[g.id]=1;g.stato='tolto';salva(g,{stato:'tolto'})})}
 function carica(man){if(man)msg('Aggiorno…');return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){return api('elenco',[!!man])}).then(function(d){D=d;scaduti();senzaResidenza();if(!bozza)disegna();if(man)msg('Aggiornato')}).catch(function(e){msg(e.message,1);if(!D)$('pag').innerHTML='<p class="vuoto">'+esc(e.message)+'</p>'})}
 /* le modifiche si vedono subito e partono una alla volta, nell'ordine in cui le fai */

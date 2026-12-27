@@ -162,7 +162,11 @@ var pulito={};
 function senzaResidenza(){D.gruppi.forEach(function(g){if(g.stato==='fare')g.ospiti.forEach(function(o){
   if(!o.provenienza||o.dubbi.indexOf('provenienza')<0||['PATEN','PASOR'].indexOf(o.tipoDoc)<0||pulito[g.id+o.id])return;
   pulito[g.id+o.id]=1;o.dubbi=o.dubbi.filter(function(c){return c!=='provenienza'});salva(g,{ospite:{id:o.id,dubbi:o.dubbi.slice()}})})})}
-function carica(man){if(man)msg('Aggiorno…');return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){return api('elenco',[!!man])}).then(function(d){D=d;senzaResidenza();if(!bozza)disegna();if(man)msg('Aggiornato')}).catch(function(e){msg(e.message,1);if(!D)$('pag').innerHTML='<p class="vuoto">'+esc(e.message)+'</p>'})}
+/* 24 ore dopo il check-out (alle 10) un gruppo non registrato passa da solo tra i Tolti, da dove si recupera per 7 giorni */
+var tenuto={};
+function scaduti(){D.gruppi.forEach(function(g){if(g.stato!=='fare'||tenuto[g.id]||occupato[g.id]||det&&det[0]===g.id||Date.now()<new Date(piu(g.arrivo,g.notti+1)+'T10:00:00').getTime())return;
+  tenuto[g.id]=1;g.stato='tolto';salva(g,{stato:'tolto'})})}
+function carica(man){if(man)msg('Aggiorno…');return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){return api('elenco',[!!man])}).then(function(d){D=d;scaduti();senzaResidenza();if(!bozza)disegna();if(man)msg('Aggiornato')}).catch(function(e){msg(e.message,1);if(!D)$('pag').innerHTML='<p class="vuoto">'+esc(e.message)+'</p>'})}
 /* le modifiche si vedono subito e partono una alla volta, nell'ordine in cui le fai */
 function salva(g,m){var c=codaSalva[g.id]=(codaSalva[g.id]||Promise.resolve()).then(function(){return api('salva',[g.id,m])});
   c.catch(function(e){delete codaSalva[g.id];msg(e.message,1);carica()});return c}
@@ -275,7 +279,7 @@ var A={
   notti:function(x){var g=G(x.g);g.notti=Math.min(30,Math.max(1,g.notti+(+x.n)));sicuro=null;disegna();salva(g,{notti:g.notti})},
   airbnb:function(x){var g=G(x.g);g.airbnb=!g.airbnb;disegna();salva(g,{airbnb:g.airbnb})},
   togli:function(x){var g=G(x.g);g.stato='tolto';aperto=null;disegna();salva(g,{stato:'tolto'});msg('Tolto: lo recuperi da Registrati')},
-  recupera:function(x){var g=G(x.g);g.stato='fare';disegna();salva(g,{stato:'fare'})},
+  recupera:function(x){var g=G(x.g);tenuto[g.id]=1;g.stato='fare';disegna();salva(g,{stato:'fare'})},
   elimina:function(x){var g=G(x.g);if(sicuro!=='E'+g.id){sicuro='E'+g.id;return disegna()}sicuro=null;D.gruppi.splice(D.gruppi.indexOf(g),1);disegna();(codaSalva[g.id]||Promise.resolve()).then(function(){return api('elimina',[g.id])}).then(function(){msg('Eliminato')}).catch(function(e){msg(e.message,1);carica()})},
   nonServe:function(x){var m=D.mancano.splice(+x.n,1)[0];disegna();api('nonServe',[m.struttura,m.arrivo,m.tel]).catch(function(e){msg(e.message,1);carica()})},
   allega:function(x){var m=D.mancano[+x.n],i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf';i.multiple=true;i.style.display='none';document.body.appendChild(i);

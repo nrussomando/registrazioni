@@ -39,6 +39,15 @@ nav button.nota{color:#f5c566}
 .testa span{font-size:14px}
 .testa .st{font-weight:800;white-space:nowrap;color:#8fb2ff}
 .testa .st.w{color:#f5c566}.testa .st.ok{color:#6fd6a4}
+.sezione{flex:none}
+.sezione+.sezione{margin-top:8px}
+.sezione>.capo{margin:0;padding:0 4px 7px;display:flex;justify-content:space-between;align-items:baseline;font-size:19px;font-weight:800}
+.capo small{font-size:14px;font-weight:600;color:#a7b0c4}
+.voce+.voce{border-top:1px solid #344056}
+.voce .testa{min-height:62px;padding:10px 16px}
+.voce .testa b{font-size:16px;font-weight:700}
+.voce .testa span span{color:#a7b0c4}
+.stop .testa span span{color:#fff}
 .stop .testa{background:#b3261e;color:#fff}.stop .testa .st{color:#fff}
 .dentro{padding:2px 16px 16px;display:flex;flex-direction:column;gap:11px}
 .allarme{padding-top:10px;color:#ff9a92;font-size:15px;font-weight:600}
@@ -159,12 +168,20 @@ function disegna(){if(!D)return;
 function liberi(){return D.posti.reduce(function(t,p){var o=p.notti[D.oggi]||{camere:0,ospiti:0};return t+(p.camere&&o.camere>=p.camere?0:Math.max(0,p.ospiti-o.ospiti))},0)}
 function riass(g){var c=O(g,g.ordine[0])||g.ospiti[0];return esc(c.cognome||'?')+', '+pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti')}
 function testa(g,st,cl,a){return'<button class="testa" data-a="'+a+'" data-g="'+esc(g.id)+'"><span><b>'+esc(P(g.struttura).nome)+'</b>'+riass(g)+'</span><span class="st '+(cl||'')+'">'+st+'</span></button>'}
+/* STRANO -> Strano, D'ORAZIO -> D'Orazio */
+function nomeB(t){return String(t||'').toLowerCase().replace(/(^|[\s'-])(\S)/g,function(_,a,b){return a+b.toUpperCase()})}
+function voce(b,sotto,st,cl,a,id){return'<button class="testa" data-a="'+a+'" data-g="'+esc(id)+'"><span><b>'+esc(b)+'</b><span>'+sotto+'</span></span><span class="st '+(cl||'')+'">'+st+'</span></button>'}
+function voceG(g,st,cl,a){var c=O(g,g.ordine[0])||g.ospiti[0];return voce(nomeB(c.cognome)||'?',pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti'),st,cl,a,g.id)}
+/* una sezione per struttura, in ordine alfabetico; dentro, prima chi e' arrivato prima */
+function sezioni(l){var per={};l.forEach(function(v,i){v.i=i;(per[v.str]=per[v.str]||[]).push(v)});
+  return Object.keys(per).sort(function(a,b){return a.localeCompare(b,'it')}).map(function(k){var v=per[k].sort(function(a,b){return a.arrivo<b.arrivo?-1:a.arrivo>b.arrivo?1:a.i-b.i});
+    return'<section class="sezione"><h2 class="capo">'+esc(k)+'<small>'+pl(v.length,'gruppo','gruppi')+'</small></h2><div class="card">'+v.map(function(x){return x.html}).join('')+'</div></section>'}).join('')}
 function pagFare(l){if(!l.length&&!D.daLeggere.length&&!D.mancano.length)return'<p class="vuoto">Nessun gruppo da registrare.<br>Quando arrivano le foto scrivi "registrazioni" a Claude.</p>';
-  return l.map(function(g){
-    if(g.stato==='incerto')return'<div class="card stop">'+testa(g,'Da verificare','','niente')+'<div class="dentro"><div class="allarme"><b>Non so se è partito</b>Guarda sul portale Alloggiati se questi ospiti risultano registrati, poi scegli.</div><div class="tasti pari"><button class="b v" data-a="risolvi" data-r="0" data-g="'+esc(g.id)+'">Non risultano</button><button class="b" data-a="risolvi" data-r="1" data-g="'+esc(g.id)+'">Risultano</button></div></div></div>';
+  return sezioni(l.map(function(g){return{str:P(g.struttura).nome,arrivo:g.arrivo,html:(function(){
+    if(g.stato==='incerto')return'<div class="voce stop">'+voceG(g,'Da verificare','','niente')+'<div class="dentro"><div class="allarme"><b>Non so se è partito</b>Guarda sul portale Alloggiati se questi ospiti risultano registrati, poi scegli.</div><div class="tasti pari"><button class="b v" data-a="risolvi" data-r="0" data-g="'+esc(g.id)+'">Non risultano</button><button class="b" data-a="risolvi" data-r="1" data-g="'+esc(g.id)+'">Risultano</button></div></div></div>';
     var s=g.ordine.length?stop(g):'',m=mancano(g),ap=aperto===g.id;
-    return'<div class="card'+(s?' stop':'')+'">'+testa(g,s?'STOP':m?'Controlla':'Pronto',m?'w':'','apri')+(ap?dentro(g,s,m):'')+'</div>'}).join('')+
-  D.daLeggere.map(function(x,i){var ap=aperto==='L'+i;return'<div class="card"><button class="testa" data-a="apri" data-g="L'+i+'"><span><b>'+esc(x.nomeStruttura)+'</b>'+esc(x.nome||'Ospite')+', '+pl(x.foto.length,'file arrivato','file arrivati')+'</span><span class="st w">Da leggere</span></button>'+(ap?'<div class="dentro"><div class="foto pic" id="fotoL" style="position:static"><p>Carico i documenti…</p></div><div class="avv">I documenti sono arrivati, ma i dati non sono ancora stati letti. Scrivi "registrazioni" a Claude e il gruppo diventa pronto.</div></div>':'')+'</div>'}).join('')+
+    return'<div class="voce'+(s?' stop':'')+'">'+voceG(g,s?'STOP':m?'Controlla':'Pronto',m?'w':'','apri')+(ap?dentro(g,s,m):'')+'</div>'})()}}).concat(
+  D.daLeggere.map(function(x,i){var ap=aperto==='L'+i;return{str:x.nomeStruttura,arrivo:x.arrivo||D.oggi,html:'<div class="voce">'+voce(x.nome||'Ospite',pl(x.foto.length,'file arrivato','file arrivati'),'Da leggere','w','apri','L'+i)+(ap?'<div class="dentro"><div class="foto pic" id="fotoL" style="position:static"><p>Carico i documenti…</p></div><div class="avv">I documenti sono arrivati, ma i dati non sono ancora stati letti. Scrivi "registrazioni" a Claude e il gruppo diventa pronto.</div></div>':'')+'</div>'}})))+
   (D.mancano.length?'<div style="padding:10px 4px 0;font-weight:800">Mancano i documenti</div><div style="flex:none;border:2px dashed #56627a;border-radius:14px;padding:0 14px">'+D.mancano.map(function(x,i){var su=carico[x.struttura+x.arrivo+x.tel],w=x.persi||x.notti===1;return'<div style="padding:12px 0'+(i?';border-top:1px solid #303a4d':'')+'"><b>'+esc(x.nome||'Ospite')+'</b><br><small style="font-size:14px;color:'+(w?'#f5c566;font-weight:700':'#a7b0c4')+'">'+esc(x.nomeStruttura)+', '+(x.persi?pl(x.persi,'messaggio non leggibile','messaggi non leggibili'):x.notti===1?(x.arrivo===D.oggi?'1 notte, entro stasera':'1 notte, arrivo ieri'):'arrivo '+(x.arrivo===D.oggi?'oggi':'ieri'))+'</small><div class="tasti pari" style="margin-top:10px"><button class="b v" data-a="nonServe" data-n="'+i+'"'+(su?' disabled':'')+'>Non serve</button><button class="b" data-a="allega" data-n="'+i+'"'+(su?' disabled':'')+'>'+(su||'Allega foto o PDF')+'</button></div></div>'}).join('')+'</div>':'')}
 function dentro(g,s,m){var n=g.ordine.length,q=' data-g="'+esc(g.id)+'"',occ=occupato[g.id];
   var t=occ?['Registro…','',1]:s?['Bloccato','',1]:!n?['Nessun ospite','',1]:m?['Controlla '+(m.nome||m.cognome||'ospite'),'g',0]:sicuro===g.id?['Confermi '+pl(n,'ospite','ospiti')+'?','c',0]:['Invia','',0];

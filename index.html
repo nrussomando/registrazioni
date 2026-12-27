@@ -167,9 +167,10 @@ var pulito={};
 function senzaResidenza(){D.gruppi.forEach(function(g){if(g.stato==='fare')g.ospiti.forEach(function(o){
   if(!o.provenienza||o.dubbi.indexOf('provenienza')<0||['PATEN','PASOR'].indexOf(o.tipoDoc)<0||pulito[g.id+o.id])return;
   pulito[g.id+o.id]=1;o.dubbi=o.dubbi.filter(function(c){return c!=='provenienza'});salva(g,{ospite:{id:o.id,dubbi:o.dubbi.slice()}})})})}
-/* A mezzanotte del giorno di check-out un gruppo non registrato passa da solo tra i Tolti, da dove si recupera per 7 giorni */
+/* A mezzanotte del giorno di check-out un gruppo non registrato sparisce da solo: diventa tolto, e tra i Tolti si vede solo chi non e' ancora partito */
 var tenuto={};
-function scaduti(){D.gruppi.forEach(function(g){if(g.stato!=='fare'||g.tenuto||tenuto[g.id]||occupato[g.id]||det&&det[0]===g.id||Date.now()<new Date(piu(g.arrivo,g.notti+1)+'T00:00:00').getTime())return;
+function partito(g){return Date.now()>=new Date(piu(g.arrivo,g.notti+1)+'T00:00:00').getTime()}
+function scaduti(){D.gruppi.forEach(function(g){if(g.stato!=='fare'||g.tenuto||tenuto[g.id]||occupato[g.id]||det&&det[0]===g.id||!partito(g))return;
   tenuto[g.id]=1;g.stato='tolto';salva(g,{stato:'tolto'})})}
 function carica(man){if(man)msg('Aggiorno…');return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){return api('elenco',[!!man])}).then(function(d){D=d;scaduti();senzaResidenza();if(!bozza)disegna();if(man)msg('Aggiornato')}).catch(function(e){msg(e.message,1);if(!D)$('pag').innerHTML='<p class="vuoto">'+esc(e.message)+'</p>'})}
 /* le modifiche si vedono subito e partono una alla volta, nell'ordine in cui le fai */
@@ -214,7 +215,7 @@ function pagPosti(){return'<div style="font-size:14px;color:#a7b0c4;font-weight:
   var riga=function(n,a,max,oc,li){var t='';for(var i=0;i<max;i++)t+='<i'+(i<a?' class="p"':'')+'></i>';return'<div><div class="riga"><b>'+n+'</b><span>'+pl(a,oc[0],oc[1])+', <b>'+pl(Math.max(0,max-a),li[0],li[1])+'</b></span></div><div class="tacche">'+t+'</div></div>'};
   return'<div class="card posti"><div class="riga"><b style="font-size:17px;font-weight:800">'+esc(p.nome)+'</b><b style="font-size:14px;color:'+(pieno?'#f5c566':'#6fd6a4')+'">'+(pieno?'Pieno':'Si può registrare')+'</b></div>'+(p.camere?riga('Camere',o.camere,p.camere,['occupata','occupate'],['libera','libere']):'')+riga('Ospiti',o.ospiti,p.ospiti,['registrato','registrati'],['posto libero','posti liberi'])+'</div>'}).join('')}
 function pagInviati(l,daScr){var per={};per[D.oggi]=[];l.forEach(function(g){var d=(g.inviatoIl||g.arrivo).slice(0,10);(per[d]=per[d]||[]).push(g)});
-  var tolti=D.gruppi.filter(function(g){return g.stato==='tolto'});
+  var tolti=D.gruppi.filter(function(g){return g.stato==='tolto'&&!partito(g)});
   return(daScr?'<button class="b s" style="flex:none" data-a="registro"'+(occupato.registro?' disabled':'')+'>'+(occupato.registro?'Scrivo…':'Scrivi nel registro ('+pl(daScr,'riga','righe')+')')+'</button>':'')+
   Object.keys(per).sort().reverse().map(function(d,n){var ap=giornoA===n;return'<div class="sotto" style="flex:none;display:flex;flex-direction:column;gap:8px"><button class="giorno" data-a="giorno" data-n="'+n+'" aria-expanded="'+ap+'"><span>'+(d===D.oggi?'Oggi, ':d===piu(D.oggi,-1)?'Ieri, ':'')+nomeG(d,{weekday:'long',day:'numeric'})+'</span><small>'+(per[d].length?pl(per[d].reduce(function(t,g){return t+g.ordine.length},0),'ospite','ospiti'):'nessuno')+'</small></button>'+
     (ap?sezioni(per[d].map(function(g){return{str:P(g.struttura).nome,arrivo:g.arrivo,html:'<div class="voce">'+voceG(g,g.registroIl?'Nel registro':'Registrato','ok','vedi')+(visto===g.id?'<div class="dentro" style="gap:0">'+g.ordine.map(function(i,k){var o=O(g,i);return'<div class="vista"><b>'+esc(o.nome+' '+o.cognome)+(k===0&&g.ordine.length>1?'<small>capogruppo</small>':'')+'</b>'+esc(o.nato+(o.numDoc?', '+doc(o.tipoDoc)+' '+o.numDoc:''))+'</div>'}).join('')+'</div>':'')+'</div>'}})):'')+'</div>'}).join('')+

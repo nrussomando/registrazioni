@@ -43,6 +43,8 @@ nav button.nota{color:#f5c566}
 .sezione+.sezione{margin-top:8px}
 .sezione>.capo{margin:0;padding:0 4px 7px;display:flex;justify-content:space-between;align-items:baseline;font-size:19px;font-weight:800}
 .capo small{font-size:14px;font-weight:600;color:#a7b0c4}
+/* in Registrati il giorno e' il titolo grande, la struttura quello sotto */
+.sotto .capo{font-size:16px;color:#c3cadb}
 .voce+.voce{border-top:1px solid #344056}
 .voce .testa{min-height:62px;padding:10px 16px}
 .voce .testa b{font-size:16px;font-weight:700}
@@ -72,7 +74,7 @@ nav button.nota{color:#f5c566}
 .b.v{background:#1b2230;color:#eef1f7;border:1px solid #56627a;font-weight:700;font-size:15px}
 .b.c{background:#0a6b47}.b.g{background:#ffd98a;color:#4a2d00}.b.s{background:#3867d6}
 .b:disabled{background:#344056;color:#a7b0c4}
-.giorno{width:100%;min-height:46px;padding:0 4px;background:none;display:flex;justify-content:space-between;align-items:center;font-size:16px;font-weight:800}
+.giorno{width:100%;min-height:46px;padding:0 4px;background:none;display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:800}
 .giorno small{font-size:14px;font-weight:700;color:#a7b0c4}
 .vista{padding:10px 0;border-top:1px solid #344056;font-size:14px;color:#a7b0c4}
 .vista b{display:flex;justify-content:space-between;font-size:16px;color:#eef1f7}
@@ -165,9 +167,9 @@ var pulito={};
 function senzaResidenza(){D.gruppi.forEach(function(g){if(g.stato==='fare')g.ospiti.forEach(function(o){
   if(!o.provenienza||o.dubbi.indexOf('provenienza')<0||['PATEN','PASOR'].indexOf(o.tipoDoc)<0||pulito[g.id+o.id])return;
   pulito[g.id+o.id]=1;o.dubbi=o.dubbi.filter(function(c){return c!=='provenienza'});salva(g,{ospite:{id:o.id,dubbi:o.dubbi.slice()}})})})}
-/* 24 ore dopo il check-out (alle 10) un gruppo non registrato passa da solo tra i Tolti, da dove si recupera per 7 giorni */
+/* A mezzanotte del giorno di check-out un gruppo non registrato passa da solo tra i Tolti, da dove si recupera per 7 giorni */
 var tenuto={};
-function scaduti(){D.gruppi.forEach(function(g){if(g.stato!=='fare'||g.tenuto||tenuto[g.id]||occupato[g.id]||det&&det[0]===g.id||Date.now()<new Date(piu(g.arrivo,g.notti+1)+'T10:00:00').getTime())return;
+function scaduti(){D.gruppi.forEach(function(g){if(g.stato!=='fare'||g.tenuto||tenuto[g.id]||occupato[g.id]||det&&det[0]===g.id||Date.now()<new Date(piu(g.arrivo,g.notti+1)+'T00:00:00').getTime())return;
   tenuto[g.id]=1;g.stato='tolto';salva(g,{stato:'tolto'})})}
 function carica(man){if(man)msg('Aggiorno…');return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){return api('elenco',[!!man])}).then(function(d){D=d;scaduti();senzaResidenza();if(!bozza)disegna();if(man)msg('Aggiornato')}).catch(function(e){msg(e.message,1);if(!D)$('pag').innerHTML='<p class="vuoto">'+esc(e.message)+'</p>'})}
 /* le modifiche si vedono subito e partono una alla volta, nell'ordine in cui le fai */
@@ -181,13 +183,11 @@ function disegna(){if(!D)return;
   $('schede').innerHTML=[['fare',fare.length+D.daLeggere.length,'Da registrare'],['posti',liberi(),'Posti liberi'],['inviati',inv.filter(function(g){return(g.inviatoIl||'').slice(0,10)===D.oggi}).reduce(function(t,g){return t+g.ordine.length},0)+(daScr?' ●':''),'Registrati']].map(function(s){return'<button data-a="scheda" data-v="'+s[0]+'" class="'+(V===s[0]?'on':s[0]==='inviati'&&daScr?'nota':'')+'"><b>'+s[1]+'</b>'+s[2]+'</button>'}).join('');
   $('pag').innerHTML=V==='fare'?pagFare(fare):V==='posti'?pagPosti():pagInviati(inv,daScr);var L=V==='fare'&&/^L\d+$/.test(aperto||'')&&D.daLeggere[+aperto.slice(1)];if(L)mostraFoto('fotoL','',L.foto)}
 function liberi(){return D.posti.reduce(function(t,p){var o=p.notti[D.oggi]||{camere:0,ospiti:0};return t+(p.camere&&o.camere>=p.camere?0:Math.max(0,p.ospiti-o.ospiti))},0)}
-function riass(g){var c=O(g,g.ordine[0])||g.ospiti[0];return esc(c.cognome||'?')+', '+pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti')}
-function testa(g,st,cl,a){return'<button class="testa" data-a="'+a+'" data-g="'+esc(g.id)+'"><span><b>'+esc(P(g.struttura).nome)+'</b>'+riass(g)+'</span><span class="st '+(cl||'')+'">'+st+'</span></button>'}
 /* STRANO -> Strano, D'ORAZIO -> D'Orazio */
 function nomeB(t){return String(t||'').toLowerCase().replace(/(^|[\s'-])(\S)/g,function(_,a,b){return a+b.toUpperCase()})}
 function voce(b,sotto,st,cl,a,id){return'<button class="testa" data-a="'+a+'" data-g="'+esc(id)+'"><span><b>'+esc(b)+'</b><span>'+sotto+'</span></span><span class="st '+(cl||'')+'">'+st+'</span></button>'}
 function voceG(g,st,cl,a){var c=O(g,g.ordine[0])||g.ospiti[0];return voce(nomeB(c.cognome)||'?',pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti'),st,cl,a,g.id)}
-/* una sezione per struttura, in ordine alfabetico; dentro, prima chi e' arrivato prima */
+/* usata in Da registrare, Registrati e Tolti: una sezione per struttura, in ordine alfabetico; dentro, prima chi e' arrivato prima */
 function sezioni(l){var per={};l.forEach(function(v,i){v.i=i;(per[v.str]=per[v.str]||[]).push(v)});
   return Object.keys(per).sort(function(a,b){return a.localeCompare(b,'it')}).map(function(k){var v=per[k].sort(function(a,b){return a.arrivo<b.arrivo?-1:a.arrivo>b.arrivo?1:a.i-b.i});
     return'<section class="sezione"><h2 class="capo">'+esc(k)+'<small>'+pl(v.length,'gruppo','gruppi')+'</small></h2><div class="card">'+v.map(function(x){return x.html}).join('')+'</div></section>'}).join('')}
@@ -216,9 +216,9 @@ function pagPosti(){return'<div style="font-size:14px;color:#a7b0c4;font-weight:
 function pagInviati(l,daScr){var per={};per[D.oggi]=[];l.forEach(function(g){var d=(g.inviatoIl||g.arrivo).slice(0,10);(per[d]=per[d]||[]).push(g)});
   var tolti=D.gruppi.filter(function(g){return g.stato==='tolto'});
   return(daScr?'<button class="b s" style="flex:none" data-a="registro"'+(occupato.registro?' disabled':'')+'>'+(occupato.registro?'Scrivo…':'Scrivi nel registro ('+pl(daScr,'riga','righe')+')')+'</button>':'')+
-  Object.keys(per).sort().reverse().map(function(d,n){var ap=giornoA===n;return'<div style="flex:none;display:flex;flex-direction:column;gap:8px"><button class="giorno" data-a="giorno" data-n="'+n+'" aria-expanded="'+ap+'"><span>'+(d===D.oggi?'Oggi, ':d===piu(D.oggi,-1)?'Ieri, ':'')+nomeG(d,{weekday:'long',day:'numeric'})+'</span><small>'+(per[d].length?pl(per[d].reduce(function(t,g){return t+g.ordine.length},0),'ospite','ospiti'):'nessuno')+'</small></button>'+
-    (ap?per[d].map(function(g){return'<div class="card">'+testa(g,g.registroIl?'Nel registro':'Registrato','ok','vedi')+(visto===g.id?'<div class="dentro" style="gap:0">'+g.ordine.map(function(i,k){var o=O(g,i);return'<div class="vista"><b>'+esc(o.nome+' '+o.cognome)+(k===0&&g.ordine.length>1?'<small>capogruppo</small>':'')+'</b>'+esc(o.nato+(o.numDoc?', '+doc(o.tipoDoc)+' '+o.numDoc:''))+'</div>'}).join('')+'</div>':'')+'</div>'}).join(''):'')+'</div>'}).join('')+
-  (tolti.length?'<div style="padding:8px 4px 0;font-weight:800">Tolti</div>'+tolti.map(function(g){return'<div class="card"><div class="testa"><span><b>'+esc(P(g.struttura).nome)+'</b>'+riass(g)+'</span></div><div class="dentro"><div class="tasti pari"><button class="b v" data-a="elimina" data-g="'+esc(g.id)+'" style="color:#ff9a92;border-color:'+(sicuro==='E'+g.id?'#ff9a92':'#56627a')+'">'+(sicuro==='E'+g.id?'Elimino per sempre?':'Elimina')+'</button><button class="b v" data-a="recupera" data-g="'+esc(g.id)+'">Recupera</button></div></div></div>'}).join(''):'')}
+  Object.keys(per).sort().reverse().map(function(d,n){var ap=giornoA===n;return'<div class="sotto" style="flex:none;display:flex;flex-direction:column;gap:8px"><button class="giorno" data-a="giorno" data-n="'+n+'" aria-expanded="'+ap+'"><span>'+(d===D.oggi?'Oggi, ':d===piu(D.oggi,-1)?'Ieri, ':'')+nomeG(d,{weekday:'long',day:'numeric'})+'</span><small>'+(per[d].length?pl(per[d].reduce(function(t,g){return t+g.ordine.length},0),'ospite','ospiti'):'nessuno')+'</small></button>'+
+    (ap?sezioni(per[d].map(function(g){return{str:P(g.struttura).nome,arrivo:g.arrivo,html:'<div class="voce">'+voceG(g,g.registroIl?'Nel registro':'Registrato','ok','vedi')+(visto===g.id?'<div class="dentro" style="gap:0">'+g.ordine.map(function(i,k){var o=O(g,i);return'<div class="vista"><b>'+esc(o.nome+' '+o.cognome)+(k===0&&g.ordine.length>1?'<small>capogruppo</small>':'')+'</b>'+esc(o.nato+(o.numDoc?', '+doc(o.tipoDoc)+' '+o.numDoc:''))+'</div>'}).join('')+'</div>':'')+'</div>'}})):'')+'</div>'}).join('')+
+  (tolti.length?'<div class="sotto" style="flex:none;display:flex;flex-direction:column;gap:8px"><div class="giorno">Tolti</div>'+sezioni(tolti.map(function(g){var c=O(g,g.ordine[0])||g.ospiti[0];return{str:P(g.struttura).nome,arrivo:g.arrivo,html:'<div class="voce"><div class="testa"><span><b>'+esc(nomeB(c.cognome)||'?')+'</b><span>'+pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti')+'</span></span></div><div class="dentro"><div class="tasti pari"><button class="b v" data-a="elimina" data-g="'+esc(g.id)+'" style="color:#ff9a92;border-color:'+(sicuro==='E'+g.id?'#ff9a92':'#56627a')+'">'+(sicuro==='E'+g.id?'Elimino per sempre?':'Elimina')+'</button><button class="b v" data-a="recupera" data-g="'+esc(g.id)+'">Recupera</button></div></div></div>'}}))+'</div>':'')}
 function doc(c){return INFO&&INFO.documenti[c]||c||''}
 
 /* scheda ospite */

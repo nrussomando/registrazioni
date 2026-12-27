@@ -80,6 +80,10 @@ nav button.nota{color:#f5c566}
 .vista b{display:flex;justify-content:space-between;font-size:16px;color:#eef1f7}
 .vista b small{font-size:13px;color:#a7b0c4}
 .posti{padding:14px 16px;display:flex;flex-direction:column;gap:11px}
+.scelta{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:14px;background:#1b2230}
+.scelta button{height:54px;padding:0;border-radius:11px;background:#1b2230;color:#a7b0c4;font-size:14px;font-weight:600}
+.scelta b{display:block;font-size:16px;font-weight:800}
+.scelta button.on{background:#263657;color:#8fb2ff}
 .tacche{display:flex;gap:4px;margin-top:6px}
 .tacche i{flex:1;height:9px;border-radius:3px;background:#344056}.tacche i.p{background:#8fb2ff}
 .vuoto{padding:44px 14px;text-align:center;line-height:24px;color:#a7b0c4}
@@ -183,7 +187,10 @@ function disegna(){if(!D)return;
   $('tit').textContent={fare:'Da registrare',posti:'Posti liberi',inviati:'Registrati'}[V];$('data').textContent=nomeG(D.oggi);
   $('schede').innerHTML=[['fare',fare.length+D.daLeggere.length,'Da registrare'],['posti',liberi(),'Posti liberi'],['inviati',inv.filter(function(g){return(g.inviatoIl||'').slice(0,10)===D.oggi}).reduce(function(t,g){return t+g.ordine.length},0)+(daScr?' ●':''),'Registrati']].map(function(s){return'<button data-a="scheda" data-v="'+s[0]+'" class="'+(V===s[0]?'on':s[0]==='inviati'&&daScr?'nota':'')+'"><b>'+s[1]+'</b>'+s[2]+'</button>'}).join('');
   $('pag').innerHTML=V==='fare'?pagFare(fare):V==='posti'?pagPosti():pagInviati(inv,daScr);var L=V==='fare'&&/^L\d+$/.test(aperto||'')&&D.daLeggere[+aperto.slice(1)];if(L)mostraFoto('fotoL','',L.foto)}
-function liberi(){return D.posti.reduce(function(t,p){var o=p.notti[D.oggi]||{camere:0,ospiti:0};return t+(p.camere&&o.camere>=p.camere?0:Math.max(0,p.ospiti-o.ospiti))},0)}
+/* Posti liberi: la notte scelta, ieri o oggi. Finche' non la tocchi, da mezzanotte alle 6 e' ieri */
+var notteS=null;
+function notteP(){var i=piu(D.oggi,-1);return notteS===i||notteS===D.oggi?notteS:new Date().getHours()<6?i:D.oggi}
+function liberi(){var n=notteP();return D.posti.reduce(function(t,p){var o=p.notti[n]||{camere:0,ospiti:0};return t+(p.camere&&o.camere>=p.camere?0:Math.max(0,p.ospiti-o.ospiti))},0)}
 /* STRANO -> Strano, D'ORAZIO -> D'Orazio */
 function nomeB(t){return String(t||'').toLowerCase().replace(/(^|[\s'-])(\S)/g,function(_,a,b){return a+b.toUpperCase()})}
 function voce(b,sotto,st,cl,a,id){return'<button class="testa" data-a="'+a+'" data-g="'+esc(id)+'"><span><b>'+esc(b)+'</b><span>'+sotto+'</span></span><span class="st '+(cl||'')+'">'+st+'</span></button>'}
@@ -211,7 +218,7 @@ function dentro(g,s,m){var n=g.ordine.length,q=' data-g="'+esc(g.id)+'"',occ=occ
   sceltaArrivo(g,q,occ)+
   '<div class="riga"><button class="air'+(g.airbnb?' on':'')+'" aria-pressed="'+!!g.airbnb+'" data-a="airbnb"'+q+'>Airbnb</button><small style="color:#a7b0c4;font-weight:600">dal '+(+g.arrivo.slice(8))+' al '+(+piu(g.arrivo,g.notti).slice(8))+'</small></div>'+
   '<div class="tasti"><button class="b v" data-a="togli"'+q+(occ?' disabled':'')+'>Togli</button><button class="b '+t[1]+'" data-a="invia"'+q+(t[2]?' disabled':'')+'>'+esc(t[0])+'</button></div></div>'}
-function pagPosti(){return'<div style="font-size:14px;color:#a7b0c4;font-weight:600">Camere e ospiti che si possono ancora registrare stanotte</div>'+D.posti.map(function(p){var o=p.notti[D.oggi]||{camere:0,ospiti:0},pieno=(p.camere&&o.camere>=p.camere)||o.ospiti>=p.ospiti;
+function pagPosti(){var n=notteP();return'<div class="scelta">'+[[piu(D.oggi,-1),'ieri'],[D.oggi,'oggi']].map(function(x){var t=nomeG(x[0],{weekday:'long',day:'numeric'});return'<button data-a="notte" data-n="'+x[0]+'" aria-pressed="'+(n===x[0])+'"'+(n===x[0]?' class="on"':'')+'><b>'+t.charAt(0).toUpperCase()+t.slice(1)+'</b>'+x[1]+'</button>'}).join('')+'</div><div style="font-size:14px;color:#a7b0c4;font-weight:600">Camere e ospiti che si possono ancora registrare per la notte di '+nomeG(n,{weekday:'long',day:'numeric'})+'</div>'+D.posti.map(function(p){var o=p.notti[n]||{camere:0,ospiti:0},pieno=(p.camere&&o.camere>=p.camere)||o.ospiti>=p.ospiti;
   var riga=function(n,a,max,oc,li){var t='';for(var i=0;i<max;i++)t+='<i'+(i<a?' class="p"':'')+'></i>';return'<div><div class="riga"><b>'+n+'</b><span>'+pl(a,oc[0],oc[1])+', <b>'+pl(Math.max(0,max-a),li[0],li[1])+'</b></span></div><div class="tacche">'+t+'</div></div>'};
   return'<div class="card posti"><div class="riga"><b style="font-size:17px;font-weight:800">'+esc(p.nome)+'</b><b style="font-size:14px;color:'+(pieno?'#f5c566':'#6fd6a4')+'">'+(pieno?'Pieno':'Si può registrare')+'</b></div>'+(p.camere?riga('Camere',o.camere,p.camere,['occupata','occupate'],['libera','libere']):'')+riga('Ospiti',o.ospiti,p.ospiti,['registrato','registrati'],['posto libero','posti liberi'])+'</div>'}).join('')}
 function pagInviati(l,daScr){var per={};per[D.oggi]=[];l.forEach(function(g){var d=(g.inviatoIl||g.arrivo).slice(0,10);(per[d]=per[d]||[]).push(g)});
@@ -288,6 +295,7 @@ function mandaFoto(m,l){var k=m.struttura+m.arrivo+m.tel,n=0;if(!l.length||caric
 var A={
   aggiorna:function(){carica(1)},niente:function(){},
   scheda:function(x){V=x.v;sicuro=null;disegna();$('pag').scrollTop=0},
+  notte:function(x){notteS=x.n;disegna()},
   apri:function(x){aperto=aperto===x.g?null:x.g;sicuro=null;disegna()},
   vedi:function(x){visto=visto===x.g?null:x.g;disegna()},
   giorno:function(x){giornoA=giornoA===+x.n?null:+x.n;visto=null;disegna()},

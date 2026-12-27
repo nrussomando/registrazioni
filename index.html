@@ -83,10 +83,13 @@ nav button.nota{color:#f5c566}
 .vuoto{padding:44px 14px;text-align:center;line-height:24px;color:#a7b0c4}
 #det{position:fixed;inset:0;background:#1b2230;display:none;z-index:5;overflow-y:auto;overscroll-behavior:contain}
 #det>div{padding:14px 16px calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:13px}
-#det h2{margin:0;font-size:22px;font-weight:800}
+#det h2{margin:0;font-size:20px;line-height:25px;font-weight:800;overflow-wrap:anywhere}
+.barra{position:sticky;top:0;z-index:3;margin:-14px -16px 0;padding:10px 16px;min-height:72px;background:#1b2230;border-bottom:1px solid #344056;display:flex;align-items:center;gap:12px}
+.barra button{flex:none;width:52px;height:52px;padding:0;border-radius:12px;background:#2c3548;display:flex;align-items:center;justify-content:center}
 .foto{position:sticky;top:0;z-index:2;display:flex;gap:8px;overflow-x:auto;background:#1b2230;padding:4px 0}
 .foto img{height:230px;max-width:none;border-radius:10px;background:#2c3548}
 .foto.pic img{height:150px}
+#det .foto{position:static}#det .foto.pic{position:sticky;top:72px}
 .foto p{margin:0;padding:24px;border-radius:10px;background:#2c3548;color:#c3cadb;width:100%;text-align:center}
 .dato{display:flex;justify-content:space-between;gap:14px;padding:10px 8px;border-bottom:1px solid #344056;border-radius:6px}
 .dato span{color:#a7b0c4}.dato b{text-align:right}
@@ -217,6 +220,13 @@ function doc(c){return INFO&&INFO.documenti[c]||c||''}
 var NOMI={cognome:'Cognome',nome:'Nome',sesso:'Sesso',nato:'Nato il',statoNascita:'Stato di nascita',comuneNascita:'Comune di nascita',cittadinanza:'Cittadinanza',tipoDoc:'Documento',numDoc:'Numero',rilascio:'Rilasciato da',provenienza:'Provenienza'};
 function valore(o,c){var v=o[c];return c==='sesso'?({M:'Maschio',F:'Femmina'}[v]||''):c==='tipoDoc'?doc(v):v&&v.nome!==undefined?v.nome+(v.prov&&c!=='statoNascita'?' ('+v.prov+')':''):v||''}
 function campi(o){return Object.keys(NOMI).filter(function(c){return c!=='comuneNascita'||!o.statoNascita||o.statoNascita.cod==='100000100'})}
+function barra(o){return'<div class="barra"><button data-a="indietro" aria-label="Indietro"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5M11 5.5 4.5 12l6.5 6.5"/></svg></button><h2>'+esc(nomeB(((o.nome||'')+' '+(o.cognome||'')).trim())||'Senza nome')+'</h2></div>'}
+/* il gesto indietro del telefono: un passo per la scheda, uno per la modifica, uno per la foto ingrandita */
+var passo=(history.state||{}).p||0;
+function zoomato(){return $('zoom').style.display==='block'}
+function profondo(){return(det?1:0)+(bozza&&!bozza._sola?1:0)+(zoomato()?1:0)}
+function passi(){var n=profondo();if(n<passo)history.go(n-passo);else for(var i=passo+1;i<=n;i++)history.pushState({p:i},'');passo=n}
+window.addEventListener('popstate',function(e){passo=(e.state||{}).p||0;for(var i=0;i<3&&profondo()>passo;i++)zoomato()?A.chiudiZoom():A.indietro()});
 function casella(c,d){
   if(c==='sesso'||c==='tipoDoc'){var op=c==='sesso'?{M:'Maschio',F:'Femmina'}:INFO.documenti;return'<label class="campo">'+NOMI[c]+'<select data-c="'+c+'"><option value="">Scegli</option>'+Object.keys(op).map(function(k){return'<option value="'+k+'"'+(d[c]===k?' selected':'')+'>'+esc(op[k])+'</option>'}).join('')+'</select></label>'}
   var luogo=/Nascita|cittadinanza|rilascio/.test(c);
@@ -224,8 +234,8 @@ function casella(c,d){
 /* un dato dubbio o mancante alla volta: si toglie solo con "E' giusto" o salvando, mai chiudendo */
 var FRASE={cognome:'il cognome',nome:'il nome',sesso:'il sesso',nato:'la data di nascita',statoNascita:'lo stato di nascita',comuneNascita:'il comune di nascita',cittadinanza:'la cittadinanza',tipoDoc:'il tipo di documento',numDoc:'il numero del documento',rilascio:'il luogo di rilascio',provenienza:'la provenienza'};
 function sospesi(g,o){var v=vuoti(o,g.ordine[0]===o.id,g);return Object.keys(NOMI).filter(function(c){return v.indexOf(c)>=0||o.dubbi.indexOf(c)>=0}).concat(o.dubbi.filter(function(c){return!NOMI[c]}))}
-function disegnaVerifica(g,o,c){var manca=vuoti(o,g.ordine[0]===o.id,g).indexOf(c)>=0;if(manca&&!bozza)bozza=JSON.parse(JSON.stringify(o));
-  $('detc').innerHTML='<div class="riga"><h2>'+esc((o.nome||'')+' '+(o.cognome||''))+'</h2><button class="air" data-a="chiudi">Chiudi</button></div><div class="verifica"><p>'+(manca?'Manca ':'Controlla ')+esc(FRASE[c]||c)+'</p>'+
+function disegnaVerifica(g,o,c){var manca=vuoti(o,g.ordine[0]===o.id,g).indexOf(c)>=0;if(manca&&!bozza){bozza=JSON.parse(JSON.stringify(o));bozza._sola=1}
+  $('detc').innerHTML=barra(o)+'<div class="verifica"><p>'+(manca?'Manca ':'Controlla ')+esc(FRASE[c]||c)+'</p>'+
     (bozza?casella(c,bozza)+(manca?'<button class="b" data-a="salvaCampo">Salva</button>':'<div class="tasti pari"><button class="b v" data-a="annulla">Annulla</button><button class="b" data-a="salvaCampo">Salva</button></div>'):
       '<strong>'+esc(valore(o,c)||'—')+'</strong><div class="tasti pari"><button class="b v" data-a="modifica">Modifica</button><button class="b" data-a="giusto">È giusto</button></div>')+
     '</div><div class="foto" id="foto" style="position:static">'+(o.foto.length?'<p>Carico la foto…</p>':'<p>Nessuna foto collegata</p>')+'</div>';
@@ -234,7 +244,7 @@ function disegnaVerifica(g,o,c){var manca=vuoti(o,g.ordine[0]===o.id,g).indexOf(
 function avanti(g){bozza=null;var m=sospesi(g,O(g,det[1])).length?O(g,det[1]):mancano(g);if(!m){chiudiDet();return msg('Controllo finito')}det=[g.id,m.id];disegnaDet();$('det').scrollTop=0}
 function disegnaDet(){var g=G(det[0]),o=O(g,det[1]),sos=g.stato==='fare'?sospesi(g,o):[];if(sos.length)return disegnaVerifica(g,o,sos[0]);
   var mod=!!bozza,d=bozza||o;
-  var h='<div class="riga"><h2>'+esc((o.nome||'')+' '+(o.cognome||''))+'</h2><button class="air" data-a="'+(mod?'annulla':'chiudi')+'">'+(mod?'Annulla':'Chiudi')+'</button></div><div class="foto'+(mod?' pic':'')+'" id="foto">'+(o.foto.length?'<p>Carico la foto…</p>':'<p>Nessuna foto collegata</p>')+'</div>';
+  var h=barra(o)+'<div class="foto'+(mod?' pic':'')+'" id="foto">'+(o.foto.length?'<p>Carico la foto…</p>':'<p>Nessuna foto collegata</p>')+'</div>';
   if(!mod)h+=
     '<div>'+campi(o).map(function(c){return'<div class="dato"><span>'+NOMI[c]+'</span><b>'+esc(valore(o,c)||'—')+'</b></div>'}).join('')+'</div><button class="b v" data-a="modifica" style="color:#8fb2ff;border-color:#8fb2ff">Modifica dati</button>';
   else h+=campi(d).map(function(c){return casella(c,d)}).join('')+'<button class="b" data-a="salvaDati">Salva</button>';
@@ -285,7 +295,7 @@ var A={
   allega:function(x){var m=D.mancano[+x.n],i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf';i.multiple=true;i.style.display='none';document.body.appendChild(i);
     i.addEventListener('change',function(){mandaFoto(m,Array.prototype.slice.call(i.files));i.remove()});i.click()},
   ospite:function(x){if(!INFO)return msg('Attendi un momento');det=[x.g,x.o];bozza=null;disegnaDet();$('det').scrollTop=0},
-  chiudi:function(){chiudiDet()},
+  indietro:function(){if(bozza&&!bozza._sola)A.annulla();else chiudiDet()},
   giusto:function(){var g=G(det[0]),o=O(g,det[1]),c=sospesi(g,o)[0];o.dubbi=o.dubbi.filter(function(k){return k!==c});salva(g,{ospite:{id:o.id,dubbi:o.dubbi.slice()}});avanti(g)},
   salvaCampo:function(){var g=G(det[0]),o=O(g,det[1]),c=sospesi(g,o)[0],v=bozza[c],m={id:o.id};if(typeof v==='string')v=v.trim();
     if(!v)return msg('Scrivi '+(FRASE[c]||c),1);
@@ -308,7 +318,7 @@ var A={
   risolvi:function(x){if(sicuro!==x.g+x.r){sicuro=x.g+x.r;return msg('Tocca di nuovo per confermare')}sicuro=null;api('risolvi',[x.g,x.r==='1']).then(function(){return carica()}).catch(function(e){msg(e.message,1)})},
   registro:function(){occupato.registro=1;disegna();api('vai').then(function(n){msg(pl(n,'riga scritta','righe scritte')+' nel registro')}).catch(function(e){msg(e.message,1)}).then(function(){delete occupato.registro;return carica()})}
 };
-document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b||b.disabled||b.type==='checkbox')return;A[b.dataset.a](b.dataset,b)});
+document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b||b.disabled||b.type==='checkbox')return;A[b.dataset.a](b.dataset,b);passi()});
 document.addEventListener('change',function(e){var b=e.target;if(b.type==='checkbox'&&b.dataset.a)return A[b.dataset.a](b.dataset,b);if(bozza&&b.tagName==='SELECT')bozza[b.dataset.c]=b.value});
 document.addEventListener('input',function(e){var b=e.target,c=b.dataset&&b.dataset.c;if(!bozza||!c||b.tagName!=='INPUT')return;
   if(b.dataset.l){bozza[c]=b.value.trim()?{nome:b.value}:null;return cerca(c,b.value)}

@@ -91,6 +91,9 @@ nav button.nota{color:#f5c566}
 .dato{display:flex;justify-content:space-between;gap:14px;padding:10px 8px;border-bottom:1px solid #344056;border-radius:6px}
 .dato span{color:#a7b0c4}.dato b{text-align:right}
 .dato.w{background:#4a3510}
+.verifica{padding:16px;border-radius:14px;background:#232c3d;display:flex;flex-direction:column;gap:14px}
+.verifica p{margin:0;font-size:16px;font-weight:700;color:#f5c566}
+.verifica strong{font-size:26px;line-height:32px;font-weight:800;overflow-wrap:anywhere}
 .avv{font-size:15px;line-height:21px;font-weight:600;color:#f5c566}
 .campo{display:flex;flex-direction:column;gap:4px;font-size:14px;font-weight:600;color:#a7b0c4}
 .campo input,.campo select{height:48px;width:100%;padding:0 12px;border:1px solid #6b7893;border-radius:10px;background:#1b2230;color:#eef1f7;font-size:17px;font-weight:700}
@@ -154,7 +157,12 @@ function vuoti(o,capo,g){var v=[];['cognome','nome','sesso','nato','statoNascita
 function stop(g){var p=P(g.struttura),n=g.ordine.length;for(var i=0;i<g.notti;i++){var d=piu(g.arrivo,i),o=p.notti[d];if(!o)continue;
   if(p.camere&&o.camere+1>p.camere)return'La notte del '+(+d.slice(8))+' saresti a '+(o.camere+1)+' camere su '+p.camere+'.';
   if(o.ospiti+n>p.ospiti)return'La notte del '+(+d.slice(8))+' saresti a '+(o.ospiti+n)+' ospiti su '+p.ospiti+'.'}return''}
-function carica(man){if(man)msg('Aggiorno…');return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){return api('elenco',[!!man])}).then(function(d){D=d;if(!bozza)disegna();if(man)msg('Aggiornato')}).catch(function(e){msg(e.message,1);if(!D)$('pag').innerHTML='<p class="vuoto">'+esc(e.message)+'</p>'})}
+/* patente e passaporto non hanno la residenza: la provenienza presa dal luogo di nascita va bene, senza avviso */
+var pulito={};
+function senzaResidenza(){D.gruppi.forEach(function(g){if(g.stato==='fare')g.ospiti.forEach(function(o){
+  if(!o.provenienza||o.dubbi.indexOf('provenienza')<0||['PATEN','PASOR'].indexOf(o.tipoDoc)<0||pulito[g.id+o.id])return;
+  pulito[g.id+o.id]=1;o.dubbi=o.dubbi.filter(function(c){return c!=='provenienza'});salva(g,{ospite:{id:o.id,dubbi:o.dubbi.slice()}})})})}
+function carica(man){if(man)msg('Aggiorno…');return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){return api('elenco',[!!man])}).then(function(d){D=d;senzaResidenza();if(!bozza)disegna();if(man)msg('Aggiornato')}).catch(function(e){msg(e.message,1);if(!D)$('pag').innerHTML='<p class="vuoto">'+esc(e.message)+'</p>'})}
 /* le modifiche si vedono subito e partono una alla volta, nell'ordine in cui le fai */
 function salva(g,m){var c=codaSalva[g.id]=(codaSalva[g.id]||Promise.resolve()).then(function(){return api('salva',[g.id,m])});
   c.catch(function(e){delete codaSalva[g.id];msg(e.message,1);carica()});return c}
@@ -205,14 +213,27 @@ function doc(c){return INFO&&INFO.documenti[c]||c||''}
 var NOMI={cognome:'Cognome',nome:'Nome',sesso:'Sesso',nato:'Nato il',statoNascita:'Stato di nascita',comuneNascita:'Comune di nascita',cittadinanza:'Cittadinanza',tipoDoc:'Documento',numDoc:'Numero',rilascio:'Rilasciato da',provenienza:'Provenienza'};
 function valore(o,c){var v=o[c];return c==='sesso'?({M:'Maschio',F:'Femmina'}[v]||''):c==='tipoDoc'?doc(v):v&&v.nome!==undefined?v.nome+(v.prov&&c!=='statoNascita'?' ('+v.prov+')':''):v||''}
 function campi(o){return Object.keys(NOMI).filter(function(c){return c!=='comuneNascita'||!o.statoNascita||o.statoNascita.cod==='100000100'})}
-function disegnaDet(){var g=G(det[0]),o=O(g,det[1]),mod=!!bozza,d=bozza||o,q=vuoti(o,g.ordine[0]===o.id,g);
+function casella(c,d){
+  if(c==='sesso'||c==='tipoDoc'){var op=c==='sesso'?{M:'Maschio',F:'Femmina'}:INFO.documenti;return'<label class="campo">'+NOMI[c]+'<select data-c="'+c+'"><option value="">Scegli</option>'+Object.keys(op).map(function(k){return'<option value="'+k+'"'+(d[c]===k?' selected':'')+'>'+esc(op[k])+'</option>'}).join('')+'</select></label>'}
+  var luogo=/Nascita|cittadinanza|rilascio/.test(c);
+  return'<div><label class="campo">'+NOMI[c]+'<input data-c="'+c+'" autocomplete="off" '+(c==='nato'?'inputmode="numeric" placeholder="gg/mm/aaaa" ':'')+(luogo?'data-l="1" placeholder="Scrivi e scegli dall\'elenco" ':'')+'value="'+esc(luogo?(d[c]&&d[c].nome||''):d[c]||'')+'"></label><div class="sugg" id="s_'+c+'"></div></div>'}
+/* un dato dubbio o mancante alla volta: si toglie solo con "E' giusto" o salvando, mai chiudendo */
+var FRASE={cognome:'il cognome',nome:'il nome',sesso:'il sesso',nato:'la data di nascita',statoNascita:'lo stato di nascita',comuneNascita:'il comune di nascita',cittadinanza:'la cittadinanza',tipoDoc:'il tipo di documento',numDoc:'il numero del documento',rilascio:'il luogo di rilascio',provenienza:'la provenienza'};
+function sospesi(g,o){var v=vuoti(o,g.ordine[0]===o.id,g);return Object.keys(NOMI).filter(function(c){return v.indexOf(c)>=0||o.dubbi.indexOf(c)>=0}).concat(o.dubbi.filter(function(c){return!NOMI[c]}))}
+function disegnaVerifica(g,o,c){var manca=vuoti(o,g.ordine[0]===o.id,g).indexOf(c)>=0;if(manca&&!bozza)bozza=JSON.parse(JSON.stringify(o));
+  $('detc').innerHTML='<div class="riga"><h2>'+esc((o.nome||'')+' '+(o.cognome||''))+'</h2><button class="air" data-a="chiudi">Chiudi</button></div><div class="verifica"><p>'+(manca?'Manca ':'Controlla ')+esc(FRASE[c]||c)+'</p>'+
+    (bozza?casella(c,bozza)+(manca?'<button class="b" data-a="salvaCampo">Salva</button>':'<div class="tasti pari"><button class="b v" data-a="annulla">Annulla</button><button class="b" data-a="salvaCampo">Salva</button></div>'):
+      '<strong>'+esc(valore(o,c)||'—')+'</strong><div class="tasti pari"><button class="b v" data-a="modifica">Modifica</button><button class="b" data-a="giusto">È giusto</button></div>')+
+    '</div><div class="foto" id="foto" style="position:static">'+(o.foto.length?'<p>Carico la foto…</p>':'<p>Nessuna foto collegata</p>')+'</div>';
+  $('det').style.display='block';if(o.foto.length)mostraFoto('foto',g.id,o.foto)}
+/* passa al prossimo dato da controllare del gruppo, altrimenti torna all'elenco */
+function avanti(g){bozza=null;var m=sospesi(g,O(g,det[1])).length?O(g,det[1]):mancano(g);if(!m){chiudiDet();return msg('Controllo finito')}det=[g.id,m.id];disegnaDet();$('det').scrollTop=0}
+function disegnaDet(){var g=G(det[0]),o=O(g,det[1]),sos=g.stato==='fare'?sospesi(g,o):[];if(sos.length)return disegnaVerifica(g,o,sos[0]);
+  var mod=!!bozza,d=bozza||o;
   var h='<div class="riga"><h2>'+esc((o.nome||'')+' '+(o.cognome||''))+'</h2><button class="air" data-a="'+(mod?'annulla':'chiudi')+'">'+(mod?'Annulla':'Chiudi')+'</button></div><div class="foto'+(mod?' pic':'')+'" id="foto">'+(o.foto.length?'<p>Carico la foto…</p>':'<p>Nessuna foto collegata</p>')+'</div>';
-  if(!mod)h+=(o.dubbi.length?'<div class="avv">Dati letti con difficoltà: '+o.dubbi.map(function(c){return(NOMI[c]||c).toLowerCase()}).join(', ')+'. Se sono giusti chiudi, altrimenti modificali.</div>':'')+(q.length?'<div class="avv">Manca: '+q.map(function(c){return NOMI[c].toLowerCase()}).join(', ')+'.</div>':'')+
-    '<div>'+campi(o).map(function(c){return'<div class="dato'+(o.dubbi.indexOf(c)>=0||q.indexOf(c)>=0?' w':'')+'"><span>'+NOMI[c]+'</span><b>'+esc(valore(o,c)||'—')+'</b></div>'}).join('')+'</div><button class="b v" data-a="modifica" style="color:#8fb2ff;border-color:#8fb2ff">Modifica dati</button>';
-  else h+=campi(d).map(function(c){var w=o.dubbi.indexOf(c)>=0||q.indexOf(c)>=0?' w':'';
-      if(c==='sesso'||c==='tipoDoc'){var op=c==='sesso'?{M:'Maschio',F:'Femmina'}:INFO.documenti;return'<label class="campo'+w+'">'+NOMI[c]+'<select data-c="'+c+'"><option value="">Scegli</option>'+Object.keys(op).map(function(k){return'<option value="'+k+'"'+(d[c]===k?' selected':'')+'>'+esc(op[k])+'</option>'}).join('')+'</select></label>'}
-      var luogo=/Nascita|cittadinanza|rilascio/.test(c);
-      return'<div><label class="campo'+w+'">'+NOMI[c]+'<input data-c="'+c+'" autocomplete="off" '+(c==='nato'?'inputmode="numeric" placeholder="gg/mm/aaaa" ':'')+(luogo?'data-l="1" placeholder="Scrivi e scegli dall\'elenco" ':'')+'value="'+esc(luogo?(d[c]&&d[c].nome||''):d[c]||'')+'"></label><div class="sugg" id="s_'+c+'"></div></div>'}).join('')+'<button class="b" data-a="salvaDati">Salva</button>';
+  if(!mod)h+=
+    '<div>'+campi(o).map(function(c){return'<div class="dato"><span>'+NOMI[c]+'</span><b>'+esc(valore(o,c)||'—')+'</b></div>'}).join('')+'</div><button class="b v" data-a="modifica" style="color:#8fb2ff;border-color:#8fb2ff">Modifica dati</button>';
+  else h+=campi(d).map(function(c){return casella(c,d)}).join('')+'<button class="b" data-a="salvaDati">Salva</button>';
   $('detc').innerHTML=h;$('det').style.display='block';if(o.foto.length)mostraFoto('foto',g.id,o.foto)}
 /* un PDF diventa una foto per pagina; il lettore si scarica solo quando serve */
 var PDF_URL='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/',lettore;
@@ -259,8 +280,15 @@ var A={
   nonServe:function(x){var m=D.mancano.splice(+x.n,1)[0];disegna();api('nonServe',[m.struttura,m.arrivo,m.tel]).catch(function(e){msg(e.message,1);carica()})},
   allega:function(x){var m=D.mancano[+x.n],i=document.createElement('input');i.type='file';i.accept='image/*,application/pdf';i.multiple=true;i.style.display='none';document.body.appendChild(i);
     i.addEventListener('change',function(){mandaFoto(m,Array.prototype.slice.call(i.files));i.remove()});i.click()},
-  ospite:function(x){det=[x.g,x.o];bozza=null;disegnaDet();$('det').scrollTop=0},
-  chiudi:function(){var g=G(det[0]),o=O(g,det[1]);if(o.dubbi.length&&g.stato==='fare'){o.dubbi=[];salva(g,{ospite:{id:o.id,dubbi:[]}})}chiudiDet()},
+  ospite:function(x){if(!INFO)return msg('Attendi un momento');det=[x.g,x.o];bozza=null;disegnaDet();$('det').scrollTop=0},
+  chiudi:function(){chiudiDet()},
+  giusto:function(){var g=G(det[0]),o=O(g,det[1]),c=sospesi(g,o)[0];o.dubbi=o.dubbi.filter(function(k){return k!==c});salva(g,{ospite:{id:o.id,dubbi:o.dubbi.slice()}});avanti(g)},
+  salvaCampo:function(){var g=G(det[0]),o=O(g,det[1]),c=sospesi(g,o)[0],v=bozza[c],m={id:o.id};if(typeof v==='string')v=v.trim();
+    if(!v)return msg('Scrivi '+(FRASE[c]||c),1);
+    if(c==='nato'&&!/^\d\d\/\d\d\/\d{4}$/.test(v))return msg('Scrivi la data come 03/07/1991',1);
+    if(v.nome!==undefined&&!v.cod)return msg('Scegli una voce dall\'elenco',1);
+    m[c]=v;if(c==='statoNascita'&&v.cod!=='100000100')m.comuneNascita=null;m.dubbi=o.dubbi.filter(function(k){return k!==c});
+    for(var k in m)o[k]=m[k];salva(g,{ospite:m});avanti(g)},
   modifica:function(){if(!INFO)return msg('Attendi un momento');bozza=JSON.parse(JSON.stringify(O(G(det[0]),det[1])));disegnaDet()},
   annulla:function(){bozza=null;disegnaDet()},
   scegli:function(x){var l=$('s_'+x.c)._l[+x.n];bozza[x.c]={cod:l.cod,nome:l.nome};if(l.prov&&x.c!=='statoNascita'&&x.c!=='cittadinanza')bozza[x.c].prov=l.prov;if(x.c==='statoNascita'&&l.cod!=='100000100')bozza.comuneNascita=null;disegnaDet()},

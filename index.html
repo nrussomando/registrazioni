@@ -187,9 +187,9 @@ function disegna(){if(!D)return;
   $('tit').textContent={fare:'Da registrare',posti:'Posti liberi',inviati:'Registrati'}[V];$('data').textContent=nomeG(D.oggi);
   $('schede').innerHTML=[['fare',fare.length+D.daLeggere.length,'Da registrare'],['posti',liberi(),'Posti liberi'],['inviati',inv.filter(function(g){return(g.inviatoIl||'').slice(0,10)===D.oggi}).reduce(function(t,g){return t+g.ordine.length},0)+(daScr?' ●':''),'Registrati']].map(function(s){return'<button data-a="scheda" data-v="'+s[0]+'" class="'+(V===s[0]?'on':s[0]==='inviati'&&daScr?'nota':'')+'"><b>'+s[1]+'</b>'+s[2]+'</button>'}).join('');
   $('pag').innerHTML=V==='fare'?pagFare(fare):V==='posti'?pagPosti():pagInviati(inv,daScr);var L=V==='fare'&&/^L\d+$/.test(aperto||'')&&D.daLeggere[+aperto.slice(1)];if(L)mostraFoto('fotoL','',L.foto)}
-/* Posti liberi: la notte scelta, ieri o oggi. Finche' non la tocchi, da mezzanotte alle 6 e' ieri */
+/* Posti liberi: si apre sempre su oggi, con il tasto si guarda ieri */
 var notteS=null;
-function notteP(){var i=piu(D.oggi,-1);return notteS===i||notteS===D.oggi?notteS:new Date().getHours()<6?i:D.oggi}
+function notteP(){return notteS===piu(D.oggi,-1)?notteS:D.oggi}
 function liberi(){var n=notteP();return D.posti.reduce(function(t,p){var o=p.notti[n]||{camere:0,ospiti:0};return t+(p.camere&&o.camere>=p.camere?0:Math.max(0,p.ospiti-o.ospiti))},0)}
 /* STRANO -> Strano, D'ORAZIO -> D'Orazio */
 function nomeB(t){return String(t||'').toLowerCase().replace(/(^|[\s'-])(\S)/g,function(_,a,b){return a+b.toUpperCase()})}
@@ -294,7 +294,7 @@ function mandaFoto(m,l){var k=m.struttura+m.arrivo+m.tel,n=0;if(!l.length||caric
 /* tocchi */
 var A={
   aggiorna:function(){carica(1)},niente:function(){},
-  scheda:function(x){V=x.v;sicuro=null;disegna();$('pag').scrollTop=0},
+  scheda:function(x){V=x.v;notteS=null;sicuro=null;disegna();$('pag').scrollTop=0},
   notte:function(x){notteS=x.n;disegna()},
   apri:function(x){aperto=aperto===x.g?null:x.g;sicuro=null;disegna()},
   vedi:function(x){visto=visto===x.g?null:x.g;disegna()},

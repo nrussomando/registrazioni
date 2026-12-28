@@ -45,7 +45,16 @@ nav button.nota{color:#f5c566}
 .capo small{font-size:14px;font-weight:600;color:#a7b0c4}
 /* in Registrati il giorno e' il titolo grande, la struttura quello sotto */
 .sotto .capo{font-size:16px;color:#c3cadb}
-.voce .testa .fatta{display:inline-block;margin-top:6px;padding:3px 9px;border-radius:20px;background:#173126;color:#4cc480;font-size:12px;white-space:nowrap}
+.fatta{flex:none;padding:3px 9px;border-radius:20px;background:#173126;color:#4cc480;font-size:12px;white-space:nowrap}
+/* Registrati: elenco compatto, una fascia sottile per struttura e due righe basse per gruppo */
+.fascia{padding:5px 16px;background:#232c3d;font-size:13px;font-weight:700;color:#c3cadb}
+.reg+.reg{border-top:1px solid #2c3648}
+.reg>button{width:100%;min-height:50px;padding:7px 12px 7px 16px;background:none;display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left}
+.reg>button>span:first-child{min-width:0}
+.reg>button b{display:block;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.reg>button small{font-size:13px;color:#a7b0c4}
+.reg>button em{font-style:normal;font-weight:700;color:#6fd6a4;white-space:nowrap}
+.reg .vista{margin:0 16px;padding:8px 0}
 .voce+.voce{border-top:1px solid #344056}
 .voce .testa{min-height:62px;padding:10px 16px}
 .voce .testa b{font-size:16px;font-weight:700}
@@ -76,8 +85,8 @@ nav button.nota{color:#f5c566}
 .b.c{background:#0a6b47}.b.g{background:#ffd98a;color:#4a2d00}.b.s{background:#3867d6}
 .b:disabled{background:#344056;color:#a7b0c4}
 .giorno{width:100%;min-height:46px;padding:0 4px;background:none;display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:800}
-.giorno span::first-letter{text-transform:uppercase}
-.giorno span{display:block}
+.giorno span{white-space:nowrap}
+.giorno small{white-space:nowrap}
 .giorno small{font-size:14px;font-weight:700;color:#a7b0c4}
 .vista{padding:10px 0;border-top:1px solid #344056;font-size:14px;color:#a7b0c4}
 .vista b{display:flex;justify-content:space-between;font-size:16px;color:#eef1f7}
@@ -198,8 +207,8 @@ function liberi(){var n=notteP();return D.posti.reduce(function(t,p){var o=p.not
 function nomeB(t){return String(t||'').toLowerCase().replace(/(^|[\s'-])(\S)/g,function(_,a,b){return a+b.toUpperCase()})}
 function voce(b,sotto,st,cl,a,id){return'<button class="testa" data-a="'+a+'" data-g="'+esc(id)+'"><span><b>'+esc(b)+'</b><span>'+sotto+'</span></span><span class="st '+(cl||'')+'">'+st+'</span></button>'}
 /* la spunta come nell'app check-in: quando e' partito ad Alloggiati */
-function fatta(g){var q=g.inviatoIl||'';return'<span class="fatta">✓ registrato'+(q?' '+nomeG(q.slice(0,10),{weekday:'short',day:'numeric'})+', '+q.slice(11,16):'')+'</span>'}
-function voceG(g,st,cl,a){var c=O(g,g.ordine[0])||g.ospiti[0];return voce(nomeB(c.cognome)||'?',(g.resto&&g.stato==='fare'?(g.ordine.length===1?'resta ':'restano '):'')+pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti')+(g.stato==='inviato'?'<br>'+fatta(g):''),st,cl,a,g.id)}
+function fatta(g){var q=g.inviatoIl||'';return'<span class="fatta">✓ '+(q?nomeG(q.slice(0,10),{weekday:'short',day:'numeric'})+', '+q.slice(11,16):'registrato')+'</span>'}
+function voceG(g,st,cl,a){var c=O(g,g.ordine[0])||g.ospiti[0];return voce(nomeB(c.cognome)||'?',(g.resto&&g.stato==='fare'?(g.ordine.length===1?'resta ':'restano '):'')+pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti'),st,cl,a,g.id)}
 /* usata in Da registrare, Registrati e Tolti: una sezione per struttura, in ordine alfabetico; dentro, prima chi e' arrivato prima */
 function sezioni(l){var per={};l.forEach(function(v,i){v.i=i;(per[v.str]=per[v.str]||[]).push(v)});
   return Object.keys(per).sort(function(a,b){return a.localeCompare(b,'it')}).map(function(k){var v=per[k].sort(function(a,b){return a.arrivo<b.arrivo?-1:a.arrivo>b.arrivo?1:a.i-b.i});
@@ -226,12 +235,17 @@ function dentro(g,s,m){var n=g.ordine.length,re=D.resti?g.ospiti.length-n:0,q=' 
 function pagPosti(){var n=notteP();return'<div class="scelta">'+[[piu(D.oggi,-1),'ieri'],[D.oggi,'oggi']].map(function(x){var t=nomeG(x[0],{weekday:'long',day:'numeric'});return'<button data-a="notte" data-n="'+x[0]+'" aria-pressed="'+(n===x[0])+'"'+(n===x[0]?' class="on"':'')+'><b>'+t.charAt(0).toUpperCase()+t.slice(1)+'</b>'+x[1]+'</button>'}).join('')+'</div><div style="font-size:14px;color:#a7b0c4;font-weight:600">Camere e ospiti che si possono ancora registrare per la notte di '+nomeG(n,{weekday:'long',day:'numeric'})+'</div>'+D.posti.map(function(p){var o=p.notti[n]||{camere:0,ospiti:0},pieno=(p.camere&&o.camere>=p.camere)||o.ospiti>=p.ospiti;
   var riga=function(n,a,max,oc,li){var t='';for(var i=0;i<max;i++)t+='<i'+(i<a?' class="p"':'')+'></i>';return'<div><div class="riga"><b>'+n+'</b><span>'+pl(a,oc[0],oc[1])+', <b>'+pl(Math.max(0,max-a),li[0],li[1])+'</b></span></div><div class="tacche">'+t+'</div></div>'};
   return'<div class="card posti"><div class="riga"><b style="font-size:17px;font-weight:800">'+esc(p.nome)+'</b><b style="font-size:14px;color:'+(pieno?'#f5c566':'#6fd6a4')+'">'+(pieno?'Pieno':'Si può registrare')+'</b></div>'+(p.camere?riga('Camere',o.camere,p.camere,['occupata','occupate'],['libera','libere']):'')+riga('Ospiti',o.ospiti,p.ospiti,['registrato','registrati'],['posto libero','posti liberi'])+'</div>'}).join('')}
+function maiu(t){return t.charAt(0).toUpperCase()+t.slice(1)}
+function elencoReg(l){var per={};l.forEach(function(g){var k=P(g.struttura).nome;(per[k]=per[k]||[]).push(g)});
+  return'<div class="card">'+Object.keys(per).sort(function(a,b){return a.localeCompare(b,'it')}).map(function(k){return'<div class="fascia">'+esc(k)+'</div>'+per[k].map(function(g){var c=O(g,g.ordine[0])||g.ospiti[0],ap=visto===g.id;
+    return'<div class="reg"><button data-a="vedi" data-g="'+esc(g.id)+'" aria-expanded="'+ap+'"><span><b>'+esc(nomeB(c.cognome)||'?')+'</b><small>'+pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti')+(g.registroIl?' · <em>nel registro</em>':'')+'</small></span>'+fatta(g)+'</button>'+
+      (ap?g.ordine.map(function(i,n){var o=O(g,i);return'<div class="vista"><b>'+esc(nomeB(o.nome+' '+o.cognome))+(n===0&&g.ordine.length>1?'<small>capogruppo</small>':'')+'</b>'+esc(o.nato+(o.numDoc?', '+doc(o.tipoDoc).replace(' elettronica','')+' '+o.numDoc:''))+'</div>'}).join(''):'')+'</div>'}).join('')}).join('')+'</div>'}
 /* divisi per giorno di arrivo, non di invio: chi arriva domenica resta sotto domenica anche se parte dopo mezzanotte */
 function pagInviati(l,daScr){var per={};l.forEach(function(g){(per[g.arrivo]=per[g.arrivo]||[]).push(g)});
   var tolti=D.gruppi.filter(function(g){return g.stato==='tolto'&&!partito(g)});
   return(daScr?'<button class="b s" style="flex:none" data-a="registro"'+(occupato.registro?' disabled':'')+'>'+(occupato.registro?'Scrivo…':'Scrivi nel registro ('+pl(daScr,'riga','righe')+')')+'</button>':'')+
-  Object.keys(per).sort().reverse().map(function(d,n){var ap=giornoA===n;return'<div class="sotto" style="flex:none;display:flex;flex-direction:column;gap:8px"><button class="giorno" data-a="giorno" data-n="'+n+'" aria-expanded="'+ap+'"><span>'+(d===D.oggi?'Oggi, ':d===piu(D.oggi,-1)?'Ieri, ':'')+nomeG(d,{weekday:'long',day:'numeric'})+'</span><small>'+pl(per[d].length,'registrazione','registrazioni')+', '+pl(per[d].reduce(function(t,g){return t+g.ordine.length},0),'ospite','ospiti')+'</small></button>'+
-    (ap?sezioni(per[d].map(function(g){return{str:P(g.struttura).nome,arrivo:g.arrivo,html:'<div class="voce">'+voceG(g,g.registroIl?'Nel registro':'Da scrivere',g.registroIl?'ok':'w','vedi')+(visto===g.id?'<div class="dentro" style="gap:0">'+g.ordine.map(function(i,k){var o=O(g,i);return'<div class="vista"><b>'+esc(o.nome+' '+o.cognome)+(k===0&&g.ordine.length>1?'<small>capogruppo</small>':'')+'</b>'+esc(o.nato+(o.numDoc?', '+doc(o.tipoDoc)+' '+o.numDoc:''))+'</div>'}).join('')+'</div>':'')+'</div>'}})):'')+'</div>'}).join('')+
+  Object.keys(per).sort().reverse().map(function(d,n){var ap=giornoA===n;return'<div class="sotto" style="flex:none;display:flex;flex-direction:column;gap:8px"><button class="giorno" data-a="giorno" data-n="'+n+'" aria-expanded="'+ap+'"><span>'+maiu(nomeG(d,{weekday:'long',day:'numeric'}))+(d===D.oggi?' <small>oggi</small>':d===piu(D.oggi,-1)?' <small>ieri</small>':'')+'</span><small>'+pl(per[d].reduce(function(t,g){return t+g.ordine.length},0),'ospite','ospiti')+'</small></button>'+
+    (ap?elencoReg(per[d]):'')+'</div>'}).join('')+
   (l.length?'':'<p class="vuoto">Ancora nessuna registrazione.</p>')+
   (tolti.length?'<div class="sotto" style="flex:none;display:flex;flex-direction:column;gap:8px"><div class="giorno">Tolti</div>'+sezioni(tolti.map(function(g){var c=O(g,g.ordine[0])||g.ospiti[0];return{str:P(g.struttura).nome,arrivo:g.arrivo,html:'<div class="voce"><div class="testa"><span><b>'+esc(nomeB(c.cognome)||'?')+'</b><span>'+pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti')+'</span></span></div><div class="dentro"><div class="tasti pari"><button class="b v" data-a="elimina" data-g="'+esc(g.id)+'" style="color:#ff9a92;border-color:'+(sicuro==='E'+g.id?'#ff9a92':'#56627a')+'">'+(sicuro==='E'+g.id?'Elimino per sempre?':'Elimina')+'</button><button class="b v" data-a="recupera" data-g="'+esc(g.id)+'">Recupera</button></div></div></div>'}}))+'</div>':'')}
 function doc(c){return INFO&&INFO.documenti[c]||c||''}

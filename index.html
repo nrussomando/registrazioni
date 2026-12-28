@@ -293,7 +293,7 @@ function mandaFoto(m,l){var k=m.struttura+m.arrivo+m.tel,n=0;if(!l.length||caric
 
 /* tocchi */
 var A={
-  aggiorna:function(){carica(1)},niente:function(){},
+  aggiorna:function(){carica(1);versione()},niente:function(){},
   scheda:function(x){V=x.v;notteS=null;sicuro=null;disegna();$('pag').scrollTop=0},
   notte:function(x){notteS=x.n;disegna()},
   apri:function(x){aperto=aperto===x.g?null:x.g;sicuro=null;disegna()},
@@ -341,9 +341,15 @@ document.addEventListener('input',function(e){var b=e.target,c=b.dataset&&b.data
   if(c==='nato'&&e.inputType&&e.inputType.indexOf('delete')<0){var n=b.value.replace(/\D/g,'').slice(0,8);b.value=n.slice(0,2)+(n.length>=2?'/':'')+n.slice(2,4)+(n.length>=4?'/':'')+n.slice(4)}
   bozza[c]=b.value});
 api('info').then(function(i){INFO=i;disegna()}).catch(function(e){msg(e.message,1)});
-carica();
+/* se online c'e' una versione nuova della pagina, la riapre da sola (al massimo una volta al minuto, mai mentre stai facendo qualcosa) */
+function libero(){return!det&&!sicuro&&!Object.keys(occupato).length&&!Object.keys(carico).length}
+function versione(){fetch('index.html?t='+Date.now(),{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
+  if(t.indexOf('</html>')<0||[].every.call(document.querySelectorAll('script:not([src]),head style'),function(x){return!/API=|#pag/.test(x.textContent)||t.indexOf(x.textContent)>=0}))return;
+  return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){
+    var u=0;try{u=+sessionStorage.getItem('riaperta')||0;if(Date.now()-u<60000||!libero())return;sessionStorage.setItem('riaperta',Date.now())}catch(e){return}location.reload()})}).catch(function(){})}
+carica();versione();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
-document.addEventListener('visibilitychange',function(){if(!document.hidden&&D&&!det&&!Object.keys(occupato).length&&!Object.keys(carico).length&&!sicuro)carica()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&D&&libero()){carica();versione()}});
 </script>
 </body>
 </html>

@@ -37,8 +37,10 @@ nav button.nota{color:#f5c566}
 .testa{width:100%;padding:13px 16px;background:#1b2230;display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left}
 .testa b{display:block;font-size:18px;font-weight:800}
 .testa span{font-size:14px}
-.testa .st{font-weight:800;white-space:nowrap;color:#8fb2ff}
+.testa .st{font-weight:800;white-space:nowrap;text-align:right;color:#8fb2ff}
 .testa .st.w{color:#f5c566}.testa .st.ok{color:#6fd6a4}
+.testa .st small{display:block;font-size:14px;font-weight:600;color:#d3d9e8;text-align:right}
+.stop .testa .st small{color:#fff}
 .sezione{flex:none}
 .sezione+.sezione{margin-top:8px}
 .sezione>.capo{margin:0;padding:0 4px 7px;display:flex;justify-content:space-between;align-items:baseline;font-size:19px;font-weight:800}
@@ -221,7 +223,9 @@ function nomeB(t){return String(t||'').toLowerCase().replace(/(^|[\s'-])(\S)/g,f
 function voce(b,sotto,st,cl,a,id){return'<button class="testa" data-a="'+a+'" data-g="'+esc(id)+'"><span><b>'+esc(b)+'</b><span>'+sotto+'</span></span><span class="st '+(cl||'')+'">'+st+'</span></button>'}
 /* la spunta come nell'app check-in: quando e' partito ad Alloggiati */
 function fatta(g){var q=g.inviatoIl||'';return'<span class="fatta">✓ '+(q?nomeG(q.slice(0,10),{weekday:'short',day:'numeric'})+', '+q.slice(11,16):'registrato')+'</span>'}
-function voceG(g,st,cl,a){var c=O(g,g.ordine[0])||g.ospiti[0];return voce(nomeB(c.cognome)||'?',(g.resto&&g.stato==='fare'?(g.ordine.length===1?'resta ':'restano '):'')+pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti'),st,cl,a,g.id)}
+/* check-in e check-out a destra, sotto lo stato: il check-out segue le notti */
+function date(g){var f=function(d){return nomeG(d,{day:'numeric',month:'short'})};return'<small>'+f(g.arrivo)+' → '+f(piu(g.arrivo,g.notti))+'</small>'}
+function voceG(g,st,cl,a){var c=O(g,g.ordine[0])||g.ospiti[0];return voce(nomeB(c.cognome)||'?',(g.resto&&g.stato==='fare'?(g.ordine.length===1?'resta ':'restano '):'')+pl(g.ordine.length,'ospite','ospiti')+', '+pl(g.notti,'notte','notti'),st+date(g),cl,a,g.id)}
 /* usata in Da registrare, Registrati e Tolti: una sezione per struttura, in ordine alfabetico; dentro, prima chi e' arrivato prima */
 function sezioni(l){var per={};l.forEach(function(v,i){v.i=i;(per[v.str]=per[v.str]||[]).push(v)});
   return Object.keys(per).sort(function(a,b){return a.localeCompare(b,'it')}).map(function(k){var v=per[k].sort(function(a,b){return a.arrivo<b.arrivo?-1:a.arrivo>b.arrivo?1:a.i-b.i});

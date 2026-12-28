@@ -45,6 +45,8 @@ nav button.nota{color:#f5c566}
 .capo small{font-size:14px;font-weight:600;color:#a7b0c4}
 /* in Registrati il giorno e' il titolo grande, la struttura quello sotto */
 .sotto .capo{font-size:16px;color:#c3cadb}
+.attesa::before{content:'';display:inline-block;width:14px;height:14px;margin-right:9px;vertical-align:-2px;border:2px solid #a7b0c4;border-top-color:transparent;border-radius:50%;animation:gira 1s linear infinite}
+@keyframes gira{to{transform:rotate(360deg)}}
 .fatta{flex:none;padding:3px 9px;border-radius:20px;background:#173126;color:#4cc480;font-size:12px;white-space:nowrap}
 /* Registrati: elenco compatto, una fascia sottile per struttura e due righe basse per gruppo */
 .fascia{padding:5px 16px;background:#232c3d;font-size:13px;font-weight:700;color:#c3cadb}
@@ -188,7 +190,18 @@ var tenuto={};
 function partito(g){return Date.now()>=new Date(piu(g.arrivo,g.notti+1)+'T00:00:00').getTime()}
 function scaduti(){D.gruppi.forEach(function(g){if(g.stato!=='fare'||g.tenuto||tenuto[g.id]||occupato[g.id]||det&&det[0]===g.id||!partito(g))return;
   tenuto[g.id]=1;g.stato='tolto';salva(g,{stato:'tolto'})})}
-function carica(man){if(man)msg('Aggiorno…');return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){return api('elenco',[!!man])}).then(function(d){D=d;scaduti();senzaResidenza();if(!bozza)disegna();if(man)msg('Aggiornato')}).catch(function(e){msg(e.message,1);if(!D)$('pag').innerHTML='<p class="vuoto">'+esc(e.message)+'</p>'})}
+/* scrittura nel registro in corso: resta segnata sul telefono, cosi' il tasto e' grigio anche se chiudi e riapri l'app.
+   Finisce quando non manca piu' niente; se per un minuto non avanza, il tasto torna blu */
+var guardaT;
+function daScrivere(){return D.gruppi.filter(function(g){return g.stato==='inviato'&&!g.registroIl}).length}
+function letto(){try{return JSON.parse(localStorage.getItem('scrivo'))}catch(e){return null}}
+function segnaScrivo(n){try{n?localStorage.setItem('scrivo',JSON.stringify({n:n,t:Date.now()})):localStorage.removeItem('scrivo')}catch(e){}}
+function scrivo(){var x=letto();return!!(occupato.registro||x&&Date.now()-x.t<60000)}
+function guardaRegistro(){var x=letto();if(!x||occupato.registro)return;var n=daScrivere();
+  if(!n){segnaScrivo();return msg('Finito: tutto scritto nel registro')}
+  if(n<x.n)segnaScrivo(n);else if(!scrivo()){segnaScrivo();return msg('Mancano ancora '+pl(n,'riga','righe')+': premi di nuovo Scrivi nel registro',1)}
+  clearTimeout(guardaT);guardaT=setTimeout(function(){if(libero())carica();else guardaRegistro()},4000)}
+function carica(man){if(man)msg('Aggiorno…');return Promise.all(Object.keys(codaSalva).map(function(k){return codaSalva[k].catch(function(){})})).then(function(){return api('elenco',[!!man])}).then(function(d){D=d;scaduti();senzaResidenza();guardaRegistro();if(!bozza)disegna();if(man)msg('Aggiornato')}).catch(function(e){msg(e.message,1);if(!D)$('pag').innerHTML='<p class="vuoto">'+esc(e.message)+'</p>'})}
 /* le modifiche si vedono subito e partono una alla volta, nell'ordine in cui le fai */
 function salva(g,m){var c=codaSalva[g.id]=(codaSalva[g.id]||Promise.resolve()).then(function(){return api('salva',[g.id,m])});
   c.catch(function(e){delete codaSalva[g.id];msg(e.message,1);carica()});return c}
@@ -243,7 +256,7 @@ function elencoReg(l){var per={};l.forEach(function(g){var k=P(g.struttura).nome
 /* divisi per giorno di arrivo, non di invio: chi arriva domenica resta sotto domenica anche se parte dopo mezzanotte */
 function pagInviati(l,daScr){var per={};l.forEach(function(g){(per[g.arrivo]=per[g.arrivo]||[]).push(g)});
   var tolti=D.gruppi.filter(function(g){return g.stato==='tolto'&&!partito(g)});
-  return(daScr?'<button class="b s" style="flex:none" data-a="registro"'+(occupato.registro?' disabled':'')+'>'+(occupato.registro?'Scrivo…':'Scrivi nel registro ('+pl(daScr,'riga','righe')+')')+'</button>':'')+
+  return(daScr?'<button class="b s'+(scrivo()?' attesa':'')+'" style="flex:none" data-a="registro"'+(scrivo()?' disabled':'')+'>'+(scrivo()?'Scrivo nel registro, aspetta…':'Scrivi nel registro ('+pl(daScr,'riga','righe')+')')+'</button>':'')+
   Object.keys(per).sort().reverse().map(function(d,n){var ap=giornoA===n;return'<div class="sotto" style="flex:none;display:flex;flex-direction:column;gap:8px"><button class="giorno" data-a="giorno" data-n="'+n+'" aria-expanded="'+ap+'"><span>'+maiu(nomeG(d,{weekday:'long',day:'numeric'}))+(d===D.oggi?' <small>oggi</small>':d===piu(D.oggi,-1)?' <small>ieri</small>':'')+'</span><small>'+pl(per[d].reduce(function(t,g){return t+g.ordine.length},0),'ospite','ospiti')+'</small></button>'+
     (ap?elencoReg(per[d]):'')+'</div>'}).join('')+
   (l.length?'':'<p class="vuoto">Ancora nessuna registrazione.</p>')+
@@ -353,7 +366,8 @@ var A={
   invia:function(x){var g=G(x.g),m=mancano(g);if(occupato[g.id])return;if(m)return A.ospite({g:g.id,o:m.id});if(sicuro!==g.id){sicuro=g.id;return disegna()}
     sicuro=null;occupato[g.id]=1;disegna();(codaSalva[g.id]||Promise.resolve()).then(function(){return api('invia',[g.id])}).then(function(r){msg(r.stato!=='inviato'?'Esito da verificare':r.restoErrore?'Registrati su Alloggiati, ma gli altri ospiti non sono rimasti in lista: scrivilo a Claude':'Registrati su Alloggiati'+(r.restano?(r.restano===1?', ne resta 1':', ne restano '+r.restano):''),r.stato!=='inviato'||r.restoErrore);aperto=r.restoId||null}).catch(function(e){msg(e.message,1)}).then(function(){delete occupato[g.id];return carica()})},
   risolvi:function(x){if(sicuro!==x.g+x.r){sicuro=x.g+x.r;return msg('Tocca di nuovo per confermare')}sicuro=null;api('risolvi',[x.g,x.r==='1']).then(function(){return carica()}).catch(function(e){msg(e.message,1)})},
-  registro:function(){occupato.registro=1;disegna();api('vai').then(function(n){msg(pl(n,'riga scritta','righe scritte')+' nel registro')}).catch(function(e){msg(e.message,1)}).then(function(){delete occupato.registro;return carica()})}
+  registro:function(){if(scrivo())return;occupato.registro=1;segnaScrivo(daScrivere());disegna();api('vai').then(function(n){segnaScrivo();msg(pl(n,'riga scritta','righe scritte')+' nel registro')}).catch(function(e){
+    if(!/^Connessione/.test(e.message)){segnaScrivo();msg(e.message,1)}}).then(function(){delete occupato.registro;return carica()})}
 };
 document.addEventListener('click',function(e){var b=e.target.closest('[data-a]');if(!b||b.disabled||b.type==='checkbox')return;A[b.dataset.a](b.dataset,b);passi()});
 document.addEventListener('change',function(e){var b=e.target;if(b.type==='checkbox'&&b.dataset.a)return A[b.dataset.a](b.dataset,b);if(bozza&&b.tagName==='SELECT')bozza[b.dataset.c]=b.value});
